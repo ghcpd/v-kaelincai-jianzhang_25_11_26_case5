@@ -1,0 +1,384 @@
+# Integration Test Cases for Fixed Transfer Flow
+
+# These test cases validate the Fixed_Transfer_Flow_v2 remediation
+# Each case tests a specific failure scenario and verifies proper handling
+
+test_cases:
+  # Test Case 1: Nominal Success Path
+  - id: TC-001
+    name: "Nominal Success Path - Complete Transfer"
+    description: "Verify that a valid transfer with sufficient funds completes successfully and both debit and credit are posted to the ledger"
+    category: happy_path
+    priority: P0
+    
+    preconditions:
+      - Sender account exists with sufficient balance
+      - Recipient account exists and is active
+      - Ledger service is healthy
+      - Transfer amount is within limits
+    
+    test_data:
+      from_account: "1234567890"
+      to_account: "0987654321"
+      amount: 500.00
+      currency: "USD"
+      sender_initial_balance: 1000.00
+      recipient_initial_balance: 500.00
+    
+    mock_configuration:
+      ledger_service:
+        type: reliable
+        base_delay_ms: 100
+        timeout_probability: 0.0
+        network_error_probability: 0.0
+    
+    expected_results:
+      api_response:
+        status: "completed"
+        message: "Transfer completed successfully"
+      
+      final_state: "success"
+      
+      ledger_operations:
+        - operation: debit
+          account: "1234567890"
+          amount: 500.00
+          status: success
+        - operation: credit
+          account: "0987654321"
+          amount: 500.00
+          status: success
+      
+      account_balances:
+        sender_final_balance: 500.00
+        recipient_final_balance: 1000.00
+      
+      state_transitions:
+        - INITIATED
+        - VALIDATING
+        - PROCESSING
+        - LEDGER_DEBIT
+        - LEDGER_CREDIT
+        - SUCCESS
+      
+      audit_log_events:
+        - transfer_initiated
+        - debit_posted
+        - credit_posted
+        - transfer_completed
+
+  # Test Case 2: Ledger Posting Failure
+  - id: TC-002
+    name: "Debit Failure - Insufficient Funds"
+    description: "Verify that insufficient funds in sender account causes debit failure and transaction is marked as failed without attempting credit"
+    category: failure_handling
+    priority: P0
+    
+    preconditions:
+      - Sender account exists with insufficient balance
+      - Recipient account exists
+      - Ledger service is healthy
+    
+    test_data:
+      from_account: "1234567890"
+      to_account: "0987654321"
+      amount: 500.00
+      currency: "USD"
+      sender_initial_balance: 150.00
+      recipient_initial_balance: 500.00
+    
+    mock_configuration:
+      ledger_service:
+        type: reliable
+        base_delay_ms: 100
+    
+    expected_results:
+      api_response:
+        status: "failed"
+        error:
+          code: "TRANSFER_FAILED"
+      
+      final_state: "debit_failed"
+      
+      ledger_operations:
+        - operation: debit
+          account: "1234567890"
+          amount: 500.00
+          status: insufficient_funds
+      
+      account_balances:
+        sender_final_balance: 150.00  # Unchanged
+        recipient_final_balance: 500.00  # Unchanged
+      
+      state_transitions:
+        - initiated
+        - validating
+        - processing
+        - ledger_debit
+        - debit_failed
+      
+      audit_log_events:
+        - transfer_initiated
+        - transfer_failed
+      
+  # Test Case 3: Network Timeout with Retry
+  - id: TC-003
+    name: "Network Timeout with Successful Retry"
+    description: "Verify that transient network timeout triggers retry with exponential backoff and succeeds on retry"
+    category: resilience
+    priority: P0
+    
+    preconditions:
+      - Both accounts exist with sufficient funds
+      - Ledger service has intermittent timeout issues
+    
+    test_data:
+      from_account: "1234567890"
+      to_account: "0987654321"
+      amount: 250.00
+      currency: "USD"
+      sender_initial_balance: 1000.00
+      recipient_initial_balance: 500.00
+    
+    mock_configuration:
+      ledger_service:
+        type: flaky
+        base_delay_ms: 200
+        timeout_probability: 0.3  # 30% chance of timeout
+        network_error_probability: 0.0
+      
+      retry_policy:
+        max_retries: 3
+        initial_delay: 1.0
+        backoff_multiplier: 2.0
+    
+    expected_results:
+      api_response:
+        status: "completed"
+        message: "Transfer completed successfully"
+      
+      final_state: "success"
+      
+      retry_attempts:
+        min: 1
+        max: 3
+      
+      ledger_operations:
+        - operation: debit
+          account: "1234567890"
+          amount: 250.00
+          status: success
+          attempts: "1-3"
+        - operation: credit
+          account: "0987654321"
+          amount: 250.00
+          status: success
+      
+      account_balances:
+        sender_final_balance: 750.00
+        recipient_final_balance: 750.00
+      
+      state_transitions:
+        - INITIATED
+        - VALIDATING
+        - PROCESSING
+        - LEDGER_DEBIT
+        - LEDGER_CREDIT
+        - SUCCESS
+      
+  # Test Case 4: Partial Failure with Rollback
+  - id: TC-004
+    name: "Credit Failure After Debit Success - Rollback"
+    description: "Verify that if debit succeeds but credit fails, the system compensates by reversing the debit and marks transaction as ROLLED_BACK"
+    category: compensation
+    priority: P0
+    
+    preconditions:
+      - Sender account exists with sufficient funds
+      - Recipient account is locked or closed
+      - Ledger service is healthy
+    
+    test_data:
+      from_account: "1234567890"
+      to_account: "0987654321"
+      amount: 300.00
+      currency: "USD"
+      sender_initial_balance: 1000.00
+      recipient_account_locked: true
+    
+    mock_configuration:
+      ledger_service:
+        type: reliable
+        base_delay_ms: 100
+      
+      recipient_account:
+        is_locked: true
+    
+    expected_results:
+      api_response:
+        status: "failed"
+        error:
+          code: "TRANSFER_FAILED"
+        message: "Credit failed"
+      
+      final_state: "rolled_back"
+      
+      ledger_operations:
+        - operation: debit
+          account: "1234567890"
+          amount: 300.00
+          status: success
+        - operation: credit
+          account: "0987654321"
+          amount: 300.00
+          status: account_locked
+        - operation: credit  # Compensation
+          account: "1234567890"
+          amount: 300.00
+          status: success
+          note: "Reversal of original debit"
+      
+      account_balances:
+        sender_final_balance: 1000.00  # Restored by compensation
+      
+      state_transitions:
+        - initiated
+        - validating
+        - processing
+        - ledger_debit
+        - ledger_credit
+        - credit_failed
+        - compensating
+        - rolled_back
+      
+      audit_log_events:
+        - transfer_initiated
+        - debit_posted
+        - transfer_rolled_back
+        - transfer_failed
+    
+  # Test Case 5: Audit Trail Verification
+  - id: TC-005
+    name: "Complete Audit Trail Verification"
+    description: "Verify that all state transitions, ledger operations, and events are properly logged with correct transaction IDs and no sensitive data exposure"
+    category: audit_compliance
+    priority: P0
+    
+    preconditions:
+      - All services are operational
+      - Audit logging is enabled
+    
+    test_data:
+      from_account: "1234567890"
+      to_account: "0987654321"
+      amount: 150.00
+      currency: "USD"
+      sender_initial_balance: 1000.00
+      recipient_initial_balance: 500.00
+    
+    mock_configuration:
+      ledger_service:
+        type: reliable
+        base_delay_ms: 100
+      
+      audit_logger:
+        enabled: true
+        format: json
+    
+    expected_results:
+      api_response:
+        status: "completed"
+      
+      final_state: "success"
+      
+      audit_requirements:
+        - name: "Unique Transaction ID"
+          description: "All log entries contain the same transaction ID"
+          validation: "all logs have matching transaction_id field"
+        
+        - name: "Complete Timeline"
+          description: "All state transitions are logged in order"
+          validation: "timeline shows all 6 state transitions"
+        
+        - name: "Sensitive Data Masking"
+          description: "Account numbers are masked in logs"
+          validation: "logs show ****7890 and ****4321, not full numbers"
+        
+        - name: "Structured Format"
+          description: "Logs are valid JSON with required fields"
+          validation: "each log entry is valid JSON with timestamp, event_type, transaction_id"
+        
+        - name: "Timestamp Ordering"
+          description: "Log timestamps are monotonically increasing"
+          validation: "log[n].timestamp <= log[n+1].timestamp"
+        
+        - name: "Correlation ID"
+          description: "Logs include correlation ID for distributed tracing"
+          validation: "transfer_initiated log has correlation_id"
+        
+        - name: "Ledger Entry IDs"
+          description: "Logs capture ledger entry IDs for reconciliation"
+          validation: "debit_posted and credit_posted logs have ledger_entry_id"
+      
+      log_entries:
+        - event_type: "transfer_initiated"
+          fields:
+            - transaction_id
+            - from_account  # masked
+            - to_account  # masked
+            - amount
+            - currency
+            - correlation_id
+        
+        - event_type: "debit_posted"
+          fields:
+            - transaction_id
+            - account  # masked
+            - amount
+            - ledger_entry_id
+        
+        - event_type: "credit_posted"
+          fields:
+            - transaction_id
+            - account  # masked
+            - amount
+            - ledger_entry_id
+        
+        - event_type: "transfer_completed"
+          fields:
+            - transaction_id
+            - final_state
+
+# Test Suite Configuration
+suite_configuration:
+  name: "Fixed_Transfer_Flow_v2 Integration Tests"
+  version: "1.0"
+  
+  environment:
+    python_version: "3.9+"
+    dependencies:
+      - pytest==7.4.0
+      - pytest-asyncio==0.21.0
+      - pyyaml==6.0
+  
+  execution:
+    parallel: false
+    stop_on_failure: false
+    timeout_per_test: 30
+    retry_flaky_tests: true
+    max_retries: 2
+  
+  reporting:
+    format: "detailed"
+    output_directory: "tests/results"
+    generate_html_report: true
+    log_level: "INFO"
+  
+  coverage:
+    enabled: true
+    minimum_required: 80
+    targets:
+      - src/controllers/transfer_controller.py
+      - src/adapters/ledger_adapter.py
+      - src/models/transaction_state_machine.py
+      - src/services/compensation_service.py

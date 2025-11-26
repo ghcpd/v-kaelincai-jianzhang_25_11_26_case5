@@ -1,0 +1,322 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Transfer Audit Log Schema",
+  "description": "Structured logging schema for Mobile Banking Transfer Module with unique transaction identifiers",
+  "version": "1.0.0",
+  
+  "transaction_identifier": {
+    "description": "Unique transaction identifier format and usage",
+    "format": "TXN-{12_hex_chars}",
+    "example": "TXN-A1B2C3D4E5F6",
+    "generation": "Generated using uuid.uuid4().hex[:12].upper()",
+    "uniqueness": "Guaranteed unique per transaction",
+    "persistence": "Included in all log entries related to the transaction",
+    "correlation": "Used to correlate logs across distributed systems"
+  },
+  
+  "log_entry_base": {
+    "description": "Base fields present in all audit log entries",
+    "type": "object",
+    "required": ["timestamp", "event_type", "transaction_id"],
+    "properties": {
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO 8601 UTC timestamp with 'Z' suffix",
+        "example": "2025-11-26T10:15:30.123456Z"
+      },
+      "event_type": {
+        "type": "string",
+        "description": "Type of audit event",
+        "enum": [
+          "transfer_initiated",
+          "debit_posted",
+          "credit_posted",
+          "transfer_completed",
+          "transfer_failed",
+          "transfer_timeout",
+          "transfer_rolled_back"
+        ]
+      },
+      "transaction_id": {
+        "type": "string",
+        "description": "Unique transaction identifier",
+        "pattern": "^TXN-[A-F0-9]{12}$",
+        "example": "TXN-A1B2C3D4E5F6"
+      }
+    }
+  },
+  
+  "event_types": {
+    "transfer_initiated": {
+      "description": "Logged when a transfer request is received and initiated",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "from_account", "to_account", "amount", "currency", "correlation_id"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:30.123456Z",
+        "event_type": "transfer_initiated",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "from_account": "****7890",
+        "to_account": "****4321",
+        "amount": 500.00,
+        "currency": "USD",
+        "correlation_id": "550e8400-e29b-41d4-a716-446655440000"
+      },
+      "sensitive_data_handling": {
+        "from_account": "Masked - shows only last 4 digits",
+        "to_account": "Masked - shows only last 4 digits"
+      }
+    },
+    
+    "debit_posted": {
+      "description": "Logged when debit operation is successfully posted to ledger",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "account", "amount", "ledger_entry_id"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:32.456789Z",
+        "event_type": "debit_posted",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "account": "****7890",
+        "amount": 500.00,
+        "ledger_entry_id": "LED-AB12CD34"
+      },
+      "sensitive_data_handling": {
+        "account": "Masked - shows only last 4 digits"
+      }
+    },
+    
+    "credit_posted": {
+      "description": "Logged when credit operation is successfully posted to ledger",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "account", "amount", "ledger_entry_id"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:35.789012Z",
+        "event_type": "credit_posted",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "account": "****4321",
+        "amount": 500.00,
+        "ledger_entry_id": "LED-EF56GH78"
+      },
+      "sensitive_data_handling": {
+        "account": "Masked - shows only last 4 digits"
+      }
+    },
+    
+    "transfer_completed": {
+      "description": "Logged when transfer successfully completes (both debit and credit posted)",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "final_state"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:36.012345Z",
+        "event_type": "transfer_completed",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "final_state": "SUCCESS"
+      }
+    },
+    
+    "transfer_failed": {
+      "description": "Logged when transfer fails at any stage",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "error_type", "error_message"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:33.567890Z",
+        "event_type": "transfer_failed",
+        "transaction_id": "TXN-B2C3D4E5F6A1",
+        "error_type": "INSUFFICIENT_FUNDS",
+        "error_message": "Insufficient funds. Balance: $150.00, Requested: $500.00"
+      }
+    },
+    
+    "transfer_timeout": {
+      "description": "Logged when ledger operation times out",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "current_state", "status"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:45.123456Z",
+        "event_type": "transfer_timeout",
+        "transaction_id": "TXN-C3D4E5F6A1B2",
+        "current_state": "LEDGER_DEBIT",
+        "status": "uncertain"
+      }
+    },
+    
+    "transfer_rolled_back": {
+      "description": "Logged when transfer is rolled back due to partial failure",
+      "required_fields": ["timestamp", "event_type", "transaction_id", "reason"],
+      "example": {
+        "timestamp": "2025-11-26T10:15:40.234567Z",
+        "event_type": "transfer_rolled_back",
+        "transaction_id": "TXN-D4E5F6A1B2C3",
+        "reason": "credit_failed_after_debit"
+      }
+    }
+  },
+  
+  "security_requirements": {
+    "sensitive_data_masking": {
+      "account_numbers": {
+        "rule": "Mask all but last 4 digits",
+        "format": "****{last_4_digits}",
+        "example": "****7890",
+        "applies_to": ["from_account", "to_account", "account"]
+      },
+      "amounts": {
+        "rule": "Log as-is (not considered PII)",
+        "format": "Decimal with 2 decimal places"
+      },
+      "personal_names": {
+        "rule": "DO NOT log account holder names",
+        "applies_to": "All log entries"
+      },
+      "full_account_numbers": {
+        "rule": "NEVER log full account numbers",
+        "applies_to": "All log entries"
+      }
+    },
+    
+    "log_retention": {
+      "audit_logs": "7 years (regulatory requirement)",
+      "debug_logs": "90 days",
+      "access_control": "Restricted to authorized personnel only"
+    }
+  },
+  
+  "reconciliation_usage": {
+    "description": "How audit logs enable reconciliation",
+    "process": [
+      "1. Query logs by transaction_id to get complete timeline",
+      "2. Verify debit_posted and credit_posted events exist",
+      "3. Cross-reference ledger_entry_id with core banking system",
+      "4. Identify discrepancies (e.g., debit_posted without credit_posted)",
+      "5. Use correlation_id for distributed tracing across services"
+    ],
+    "queries": {
+      "find_incomplete_transfers": {
+        "description": "Find transfers with debit but no credit",
+        "query": "SELECT transaction_id FROM logs WHERE event_type='debit_posted' AND transaction_id NOT IN (SELECT transaction_id FROM logs WHERE event_type='credit_posted')"
+      },
+      "find_failed_transfers": {
+        "description": "Find all failed transfers in time range",
+        "query": "SELECT * FROM logs WHERE event_type='transfer_failed' AND timestamp >= '2025-11-26T00:00:00Z' AND timestamp < '2025-11-27T00:00:00Z'"
+      },
+      "trace_transfer_timeline": {
+        "description": "Get complete timeline for a transaction",
+        "query": "SELECT * FROM logs WHERE transaction_id='TXN-A1B2C3D4E5F6' ORDER BY timestamp ASC"
+      }
+    }
+  },
+  
+  "example_log_sequence": {
+    "description": "Complete log sequence for a successful transfer",
+    "logs": [
+      {
+        "timestamp": "2025-11-26T10:15:30.123456Z",
+        "event_type": "transfer_initiated",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "from_account": "****7890",
+        "to_account": "****4321",
+        "amount": 500.00,
+        "currency": "USD",
+        "correlation_id": "550e8400-e29b-41d4-a716-446655440000"
+      },
+      {
+        "timestamp": "2025-11-26T10:15:32.456789Z",
+        "event_type": "debit_posted",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "account": "****7890",
+        "amount": 500.00,
+        "ledger_entry_id": "LED-AB12CD34"
+      },
+      {
+        "timestamp": "2025-11-26T10:15:35.789012Z",
+        "event_type": "credit_posted",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "account": "****4321",
+        "amount": 500.00,
+        "ledger_entry_id": "LED-EF56GH78"
+      },
+      {
+        "timestamp": "2025-11-26T10:15:36.012345Z",
+        "event_type": "transfer_completed",
+        "transaction_id": "TXN-A1B2C3D4E5F6",
+        "final_state": "SUCCESS"
+      }
+    ]
+  },
+  
+  "example_failure_log_sequence": {
+    "description": "Log sequence for a failed transfer (insufficient funds)",
+    "logs": [
+      {
+        "timestamp": "2025-11-26T10:20:15.123456Z",
+        "event_type": "transfer_initiated",
+        "transaction_id": "TXN-B2C3D4E5F6A1",
+        "from_account": "****7890",
+        "to_account": "****4321",
+        "amount": 500.00,
+        "currency": "USD",
+        "correlation_id": "660e8400-e29b-41d4-a716-446655440001"
+      },
+      {
+        "timestamp": "2025-11-26T10:20:17.234567Z",
+        "event_type": "transfer_failed",
+        "transaction_id": "TXN-B2C3D4E5F6A1",
+        "error_type": "INSUFFICIENT_FUNDS",
+        "error_message": "Insufficient funds. Balance: $150.00, Requested: $500.00"
+      }
+    ]
+  },
+  
+  "example_rollback_log_sequence": {
+    "description": "Log sequence for a transfer rolled back due to credit failure",
+    "logs": [
+      {
+        "timestamp": "2025-11-26T10:25:10.123456Z",
+        "event_type": "transfer_initiated",
+        "transaction_id": "TXN-D4E5F6A1B2C3",
+        "from_account": "****7890",
+        "to_account": "****4321",
+        "amount": 300.00,
+        "currency": "USD",
+        "correlation_id": "770e8400-e29b-41d4-a716-446655440002"
+      },
+      {
+        "timestamp": "2025-11-26T10:25:12.456789Z",
+        "event_type": "debit_posted",
+        "transaction_id": "TXN-D4E5F6A1B2C3",
+        "account": "****7890",
+        "amount": 300.00,
+        "ledger_entry_id": "LED-IJ12KL34"
+      },
+      {
+        "timestamp": "2025-11-26T10:25:40.234567Z",
+        "event_type": "transfer_rolled_back",
+        "transaction_id": "TXN-D4E5F6A1B2C3",
+        "reason": "credit_failed_after_debit"
+      },
+      {
+        "timestamp": "2025-11-26T10:25:41.345678Z",
+        "event_type": "transfer_failed",
+        "transaction_id": "TXN-D4E5F6A1B2C3",
+        "error_type": "ACCOUNT_LOCKED",
+        "error_message": "Credit failed: Account 0987654321 is locked"
+      }
+    ]
+  },
+  
+  "implementation_notes": {
+    "logger_configuration": {
+      "handler": "RotatingFileHandler or CloudWatch Logs",
+      "format": "JSON (one log entry per line)",
+      "encoding": "UTF-8",
+      "log_level": "INFO for audit events, ERROR for failures"
+    },
+    
+    "performance_considerations": {
+      "async_logging": "Use async handlers to avoid blocking main thread",
+      "batching": "Consider log batching for high-volume environments",
+      "structured_format": "JSON enables efficient querying and parsing"
+    },
+    
+    "monitoring_integration": {
+      "elk_stack": "Logs compatible with Elasticsearch/Logstash/Kibana",
+      "splunk": "JSON format supports Splunk ingestion",
+      "datadog": "Can be forwarded to Datadog for monitoring",
+      "cloudwatch": "Native integration with AWS CloudWatch Logs"
+    }
+  }
+}

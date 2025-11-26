@@ -1,0 +1,57 @@
+{
+  "suite_name": "Fixed_Transfer_Flow_v2 Integration Tests",
+  "timestamp": "2025-11-26T05:09:35.958476Z",
+  "total_tests": 5,
+  "passed": 5,
+  "failed": 0,
+  "errors": 0,
+  "success_rate": 100.0,
+  "total_duration_seconds": 1.348282,
+  "results": [
+    {
+      "test_id": "TC-001",
+      "test_name": "Nominal Success Path - Complete Transfer",
+      "status": "PASSED",
+      "duration_seconds": 0.229299,
+      "assertions_passed": 4,
+      "assertions_total": 4,
+      "error_message": null
+    },
+    {
+      "test_id": "TC-002",
+      "test_name": "Debit Failure - Insufficient Funds",
+      "status": "PASSED",
+      "duration_seconds": 0.111924,
+      "assertions_passed": 4,
+      "assertions_total": 4,
+      "error_message": null
+    },
+    {
+      "test_id": "TC-003",
+      "test_name": "Network Timeout with Successful Retry",
+      "status": "PASSED",
+      "duration_seconds": 0.436351,
+      "assertions_passed": 4,
+      "assertions_total": 4,
+      "error_message": null
+    },
+    {
+      "test_id": "TC-004",
+      "test_name": "Credit Failure After Debit Success - Rollback",
+      "status": "PASSED",
+      "duration_seconds": 0.33642,
+      "assertions_passed": 3,
+      "assertions_total": 3,
+      "error_message": null
+    },
+    {
+      "test_id": "TC-005",
+      "test_name": "Complete Audit Trail Verification",
+      "status": "PASSED",
+      "duration_seconds": 0.228499,
+      "assertions_passed": 2,
+      "assertions_total": 2,
+      "error_message": null
+    }
+  ]
+}

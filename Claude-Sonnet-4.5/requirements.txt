@@ -1,0 +1,25 @@
+# Fixed_Transfer_Flow_v2 Dependencies
+# Python 3.9+ required
+
+# Core dependencies
+pyyaml==6.0.1
+
+# Testing frameworks
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+
+# Logging and monitoring
+structlog==23.2.0
+
+# Type checking (development)
+mypy==1.7.1
+
+# Code quality (development)
+black==23.12.0
+flake8==6.1.0
+isort==5.13.0
+
+# Documentation (optional)
+mkdocs==1.5.3
+mkdocs-material==9.5.2
