@@ -1,0 +1,44 @@
+{
+  "results": [
+    {
+      "case_id": "case_success",
+      "ok": true,
+      "reasons": [],
+      "attempts": 1,
+      "status": "success"
+    },
+    {
+      "case_id": "case_insufficient_funds",
+      "ok": true,
+      "reasons": [],
+      "attempts": 1,
+      "status": "failed"
+    },
+    {
+      "case_id": "case_network_retry",
+      "ok": true,
+      "reasons": [],
+      "attempts": 2,
+      "status": "success"
+    },
+    {
+      "case_id": "case_permanent_timeout",
+      "ok": true,
+      "reasons": [],
+      "attempts": 3,
+      "status": "failed"
+    },
+    {
+      "case_id": "case_audit_verification",
+      "ok": true,
+      "reasons": [],
+      "attempts": 1,
+      "status": "success"
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0
+  }
+}

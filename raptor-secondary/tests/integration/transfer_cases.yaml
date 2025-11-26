@@ -1,0 +1,72 @@
+- id: case_success
+  description: Normal successful transfer
+  input:
+    source_account: "SRC1234567890"
+    destination_account: "DST0987654321"
+    amount: 100.50
+    metadata:
+      scenario: "success"
+  expected:
+    final_status: "success"
+    min_attempts: 1
+    max_attempts: 1
+    ledger_success: true
+
+- id: case_insufficient_funds
+  description: Ledger posting fails due to insufficient funds (non-retriable)
+  input:
+    source_account: "SRC111122223333"
+    destination_account: "DST444455556666"
+    amount: 250.00
+    metadata:
+      scenario: "insufficient_funds"
+  expected:
+    final_status: "failed"
+    min_attempts: 1
+    max_attempts: 1
+    ledger_success: false
+    error_code: "INSUFFICIENT_FUNDS"
+
+- id: case_network_retry
+  description: Ledger times out once, succeeds on retry
+  input:
+    source_account: "SRC222233334444"
+    destination_account: "DST777788889999"
+    amount: 75.25
+    metadata:
+      scenario: "network_flake"
+  expected:
+    final_status: "success"
+    min_attempts: 2
+    max_attempts: 2
+    ledger_success: true
+
+- id: case_permanent_timeout
+  description: Ledger permanently times out after retries; ensure failure and compensation
+  input:
+    source_account: "SRC555566667777"
+    destination_account: "DST000011112222"
+    amount: 60.00
+    metadata:
+      scenario: "permanent_timeout"
+  expected:
+    final_status: "failed"
+    min_attempts: 3
+    max_attempts: 3
+    ledger_success: false
+    error_code: "TIMEOUT"
+
+- id: case_audit_verification
+  description: Verify audit logs schema and events for a successful transfer
+  input:
+    source_account: "SRC999900001111"
+    destination_account: "DST333344445555"
+    amount: 10.00
+    metadata:
+      scenario: "success"
+  expected:
+    final_status: "success"
+    min_attempts: 1
+    max_attempts: 1
+    ledger_success: true
+    verify_audit: true

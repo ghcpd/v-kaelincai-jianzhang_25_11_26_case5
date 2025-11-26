@@ -1,0 +1,28 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments & package dirs
+.venv/
+venv/
+ENV/
+
+# IDE / editor settings
+.vscode/
+.idea/
+*.swp
+
+# Test, coverage, and build outputs
+htmlcov/
+.coverage*
+.cache/
+dist/
+build/
+
+
+
+# OS-specific noise
+.DS_Store
+Thumbs.db
