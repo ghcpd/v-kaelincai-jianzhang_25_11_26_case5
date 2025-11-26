@@ -1,0 +1,39 @@
+Running case: case_1_success - Normal success path: ledger always succeeds and returns posted
+{"service": "transfer_service", "level": "info", "message": "txn.created", "txn_id": "fb0f07bc-60b5-4826-be74-f92d5bb094d0", "debit_account_masked": "***ct-1", "amount": 10.0, "timestamp": "2025-11-26T03:11:47.055330Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.processing", "txn_id": "fb0f07bc-60b5-4826-be74-f92d5bb094d0", "timestamp": "2025-11-26T03:11:47.055437Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.success", "txn_id": "fb0f07bc-60b5-4826-be74-f92d5bb094d0", "ledger_ref": "LREF-fb0f07bc-60b5-4826-be74-f92d5bb094d0", "timestamp": "2025-11-26T03:11:47.056327Z"}
+Expected: success got: success => PASS
+Running case: case_2_permanent_fail - Ledger always fails; transfer should not be reported as success
+{"service": "transfer_service", "level": "info", "message": "txn.created", "txn_id": "5f26752b-805b-4fc5-99df-0c244dfbd2f8", "debit_account_masked": "***ct-1", "amount": 10.0, "timestamp": "2025-11-26T03:11:47.057769Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.processing", "txn_id": "5f26752b-805b-4fc5-99df-0c244dfbd2f8", "timestamp": "2025-11-26T03:11:47.057857Z"}
+{"service": "transfer_service", "level": "warning", "message": "txn.post_failed", "txn_id": "5f26752b-805b-4fc5-99df-0c244dfbd2f8", "reason": "ledger.error: permanent failure", "timestamp": "2025-11-26T03:11:50.066001Z"}
+{"service": "transfer_service", "level": "warning", "message": "txn.post_failed", "txn_id": "5f26752b-805b-4fc5-99df-0c244dfbd2f8", "reason": "ledger.error: permanent failure", "timestamp": "2025-11-26T03:11:50.066666Z"}
+{"service": "transfer_service", "level": "warning", "message": "txn.timeout.in_progress", "txn_id": "5f26752b-805b-4fc5-99df-0c244dfbd2f8", "timestamp": "2025-11-26T03:11:50.066884Z"}
+Expected: in_progress got: in_progress => PASS
+Running case: case_3_intermittent_retry - Ledger intermittently fails; retries should eventually post
+{"service": "transfer_service", "level": "info", "message": "txn.created", "txn_id": "57156a5a-3c41-4bdc-a844-b2c1ecd044ce", "debit_account_masked": "***ct-1", "amount": 10.0, "timestamp": "2025-11-26T03:11:50.067000Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.processing", "txn_id": "57156a5a-3c41-4bdc-a844-b2c1ecd044ce", "timestamp": "2025-11-26T03:11:50.067044Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.success", "txn_id": "57156a5a-3c41-4bdc-a844-b2c1ecd044ce", "ledger_ref": "LREF-57156a5a-3c41-4bdc-a844-b2c1ecd044ce", "timestamp": "2025-11-26T03:11:50.081166Z"}
+Expected: success got: success => PASS
+Running case: case_4_delay_then_succeed_with_timeout - Ledger delays initially; if server times out it should return in_progress but background reconciliation posts later
+{"service": "transfer_service", "level": "info", "message": "txn.created", "txn_id": "5ca244be-faf5-4864-9ba1-915a936e74c4", "debit_account_masked": "***ct-1", "amount": 10.0, "timestamp": "2025-11-26T03:11:50.081801Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.processing", "txn_id": "5ca244be-faf5-4864-9ba1-915a936e74c4", "timestamp": "2025-11-26T03:11:50.081939Z"}
+{"service": "transfer_service", "level": "warning", "message": "txn.post_timeout", "txn_id": "5ca244be-faf5-4864-9ba1-915a936e74c4", "timestamp": "2025-11-26T03:11:51.095068Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.reconciliation.start", "txn_id": "5ca244be-faf5-4864-9ba1-915a936e74c4", "timestamp": "2025-11-26T03:11:54.583360Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.reconciliation.success", "txn_id": "5ca244be-faf5-4864-9ba1-915a936e74c4", "ledger_ref": "LREF-5ca244be-faf5-4864-9ba1-915a936e74c4", "timestamp": "2025-11-26T03:11:54.583692Z"}
+Expected: in_progress got: in_progress => PASS
+Background txn status:  {'txn_id': '5ca244be-faf5-4864-9ba1-915a936e74c4', 'debit_account': 'acct-1', 'credit_account': 'acct-2', 'amount': 10.0, 'state': 'success', 'attempts': 1, 'error': None}
+Running case: case_5_audit_verification - Verify structured logs and transaction id included; ledger succeeds
+{"service": "transfer_service", "level": "info", "message": "txn.created", "txn_id": "95e95995-c94b-47b6-9ad0-b48fdc023268", "debit_account_masked": "***ct-1", "amount": 10.0, "timestamp": "2025-11-26T03:11:56.584804Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.processing", "txn_id": "95e95995-c94b-47b6-9ad0-b48fdc023268", "timestamp": "2025-11-26T03:11:56.585131Z"}
+{"service": "transfer_service", "level": "info", "message": "txn.success", "txn_id": "95e95995-c94b-47b6-9ad0-b48fdc023268", "ledger_ref": "LREF-95e95995-c94b-47b6-9ad0-b48fdc023268", "timestamp": "2025-11-26T03:11:56.586293Z"}
+Expected: success got: success => PASS
+Ledger txn status:  {'txn_id': '95e95995-c94b-47b6-9ad0-b48fdc023268', 'debit_account': 'acct-1', 'credit_account': 'acct-2', 'amount': 10.0, 'state': 'success', 'attempts': 1, 'error': None}
+
+Summary:
+Passed 5/5
+ - case_1_success: PASS
+ - case_2_permanent_fail: PASS
+ - case_3_intermittent_retry: PASS
+ - case_4_delay_then_succeed_with_timeout: PASS
+ - case_5_audit_verification: PASS

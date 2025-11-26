@@ -1,0 +1,39 @@
+# Integration test cases for transfer flow
+# Each case configures the mock ledger and expects a specific final state
+
+- id: case_1_success
+  description: "Normal success path: ledger always succeeds and returns posted"
+  ledger_mode: always_succeed
+  timeout: 5
+  block_until_posted: true
+  expect_state: success
+
+- id: case_2_permanent_fail
+  description: "Ledger always fails; transfer should not be reported as success"
+  ledger_mode: always_fail
+  timeout: 3
+  block_until_posted: true
+  expect_state: in_progress
+
+- id: case_3_intermittent_retry
+  description: "Ledger intermittently fails; retries should eventually post"
+  ledger_mode: intermittent
+  timeout: 5
+  intermittent_fail_rate: 0.1
+  block_until_posted: true
+  expect_state: success
+
+- id: case_4_delay_then_succeed_with_timeout
+  description: "Ledger delays initially; if server times out it should return in_progress but background reconciliation posts later"
+  ledger_mode: delay_then_succeed
+  delay_seconds: 2
+  timeout: 1
+  block_until_posted: true
+  expect_state: in_progress
+
+- id: case_5_audit_verification
+  description: "Verify structured logs and transaction id included; ledger succeeds"
+  ledger_mode: always_succeed
+  timeout: 5
+  block_until_posted: true
+  expect_state: success
