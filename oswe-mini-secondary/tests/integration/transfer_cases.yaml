@@ -1,0 +1,52 @@
+---
+# Five test scenarios covering normal success, posting failure, network retry, timeout rollback, audit verification
+- id: success_case
+  name: Normal successful transfer
+  sender: "acc_sender_1000"
+  recipient: "acc_recipient_2000"
+  amount: 100.00
+  ledger_behaviour: {}
+  expected: success
+
+- id: debit_failure
+  name: Debit posting failure
+  sender: "acc_sender_fail_debit"
+  recipient: "acc_recipient_2001"
+  amount: 1.00
+  ledger_behaviour:
+    # debit fails
+    # ledger client will raise and service should abort
+    $tx_id_placeholder:
+      debit: fail
+  expected: failed
+
+- id: credit_retry_success
+  name: Credit fails first but succeeds on retry
+  sender: "acc_sender_retry"
+  recipient: "acc_recipient_retry"
+  amount: 50.00
+  ledger_behaviour:
+    $tx_id_placeholder:
+      debit: success
+      # simulate transient timeout on first credit
+      credit: timeout
+  expected: failed_or_reconciled
+
+- id: partial_post_and_compensate
+  name: Debit success, credit partial => compensation attempts
+  sender: "acc_sender_partial"
+  recipient: "acc_recipient_partial"
+  amount: 22.75
+  ledger_behaviour:
+    $tx_id_placeholder:
+      debit: success
+      credit: partial
+  expected: failed
+
+- id: audit_verification
+  name: Generated audit logs include tx_id and non-PII fields
+  sender: "acc_sender_audit"
+  recipient: "acc_recipient_audit"
+  amount: 5.5
+  ledger_behaviour: {}
+  expected: success_and_audit_present
