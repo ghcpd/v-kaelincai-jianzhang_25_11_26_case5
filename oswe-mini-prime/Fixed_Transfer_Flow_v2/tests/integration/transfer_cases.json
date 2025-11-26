@@ -1,0 +1,37 @@
+[
+  {
+    "name": "normal_success",
+    "description": "Normal transfer path where both debit and credit succeed",
+    "configure": {"behavior": "SUCCESS"},
+    "input": {"account_from":"acct-100","account_to":"acct-200","amount":10.00,"fast_ack":false},
+    "expected": {"status":"SUCCESS","final_state":"success","posted":true}
+  },
+  {
+    "name": "debit_failure",
+    "description": "Debit fails (business rule), transfer should fail and no credit posted",
+    "configure": {"behavior": "FAILURE"},
+    "input": {"account_from":"acct-110","account_to":"acct-210","amount":25.00,"fast_ack":false},
+    "expected": {"status":"FAILED","final_state":"failed","posted":false}
+  },
+  {
+    "name": "network_retry_success",
+    "description": "Network error on the first attempt for debit but succeeds after retries",
+    "configure": {"behavior_sequence": ["NETWORK_ERROR","SUCCESS","SUCCESS"]},
+    "input": {"account_from":"acct-120","account_to":"acct-220","amount":50.00,"fast_ack":false},
+    "expected": {"status":"SUCCESS","final_state":"success","posted":true}
+  },
+  {
+    "name": "timeout_rollback",
+    "description": "Ledger times out on credit leading to refund compensation",
+    "configure": {"behavior_sequence": ["SUCCESS","TIMEOUT","SUCCESS"]},
+    "input": {"account_from":"acct-130","account_to":"acct-230","amount":75.00,"fast_ack":false},
+    "expected": {"status":"FAILED","final_state":"failed","debit_posted":true,"credit_posted":false,"compensation_attempted":true, "refund_posted":true}
+  },
+  {
+    "name": "audit_verification",
+    "description": "Ensure logs contain tx_id and are structured for successful transfer",
+    "configure": {"behavior": "SUCCESS"},
+    "input": {"account_from":"acct-140","account_to":"acct-240","amount":5.25,"fast_ack":false},
+    "expected": {"status":"SUCCESS","final_state":"success","posted":true,"log_contains_tx_id":true}
+  }
+]
