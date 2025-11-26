@@ -1,0 +1,205 @@
+# Integration Test Cases for Fixed Transfer Flow v2
+# Five scenarios covering: happy path, failure, retry, timeout, audit
+
+test_cases:
+  - case_id: 1
+    title: "Happy Path - Debit and Credit Success"
+    description: "User initiates transfer - both debit and credit succeed - frontend receives success"
+    precondition:
+      ledger_scenario: "success"
+      sender_account: "ACC-001"
+      sender_initial_balance: 10000.0
+      recipient_account: "ACC-002"
+      recipient_initial_balance: 5000.0
+      transfer_amount: 500.0
+    
+    request:
+      sender_account_id: "ACC-001"
+      recipient_account_id: "ACC-002"
+      amount: 500.0
+      currency: "USD"
+    
+    expected_outcome:
+      http_status: 200
+      response_status: "success"
+      message_contains: "confirmed in ledger"
+      
+      transfer_state: "SUCCESSFUL"
+      sender_final_balance: 9500.0
+      recipient_final_balance: 5500.0
+      
+      audit_log_operations:
+        - "state_change: INITIATED to DEBIT_IN_PROGRESS"
+        - "debit_success: DEBIT_IN_PROGRESS to DEBIT_COMPLETE"
+        - "state_change: DEBIT_COMPLETE to CREDIT_IN_PROGRESS"
+        - "credit_success: CREDIT_IN_PROGRESS to CREDIT_COMPLETE"
+        - "transfer_successful: CREDIT_COMPLETE to SUCCESSFUL"
+    
+    verification:
+      - Transfer exists in database with state=SUCCESSFUL
+      - All 5 audit log entries present with transaction_id
+      - Sender balance reduced by 500
+      - Recipient balance increased by 500
+      - No retry_count increments
+
+
+  - case_id: 2
+    title: "Debit Success → Credit Fails → Automatic Rollback"
+    description: "Debit succeeds, credit fails, compensating transaction reverses debit"
+    precondition:
+      ledger_scenario: "credit_fail"
+      sender_account: "ACC-001"
+      sender_initial_balance: 10000.0
+      recipient_account: "ACC-002"
+      recipient_initial_balance: 5000.0
+      transfer_amount: 500.0
+    
+    request:
+      sender_account_id: "ACC-001"
+      recipient_account_id: "ACC-002"
+      amount: 500.0
+      currency: "USD"
+    
+    expected_outcome:
+      http_status: 503
+      response_status: "failed"
+      message_contains: "rolled back if partial"
+      
+      transfer_state: "ROLLED_BACK"
+      sender_final_balance: 10000.0  # Restored!
+      recipient_final_balance: 5000.0  # Unchanged
+      
+      audit_log_operations:
+        - "state_change: INITIATED → DEBIT_IN_PROGRESS"
+        - "debit_success: DEBIT_IN_PROGRESS → DEBIT_COMPLETE"
+        - "state_change: DEBIT_COMPLETE → CREDIT_IN_PROGRESS"
+        - "credit_failed: CREDIT_IN_PROGRESS → (error)"
+        - "rollback_success: (error) → ROLLED_BACK"
+    
+    verification:
+      - Transfer state = ROLLED_BACK (not FAILED)
+      - Sender balance fully restored
+      - Recipient balance unchanged
+      - Rollback operation logged as separate audit entry
+      - Compensating transaction has separate TX-ID suffix
+
+
+  - case_id: 3
+    title: "Network Retry - First Attempt Fails, Second Succeeds"
+    description: "Network timeout on first ledger call → adapter retries → success on 2nd attempt"
+    precondition:
+      ledger_scenario: "retry_success"
+      sender_account: "ACC-001"
+      sender_initial_balance: 10000.0
+      recipient_account: "ACC-002"
+      recipient_initial_balance: 5000.0
+      transfer_amount: 500.0
+    
+    request:
+      sender_account_id: "ACC-001"
+      recipient_account_id: "ACC-002"
+      amount: 500.0
+      currency: "USD"
+    
+    expected_outcome:
+      http_status: 200
+      response_status: "success"
+      message_contains: "confirmed in ledger"
+      
+      transfer_state: "SUCCESSFUL"
+      sender_final_balance: 9500.0
+      recipient_final_balance: 5500.0
+      
+      ledger_operation_attempts: 2  # First debit fails, retried successfully
+    
+    verification:
+      - Transfer completes successfully despite first failure
+      - All ledger operations eventually succeed
+      - Audit log shows successful completion (not failures)
+      - retry_count not incremented (retries are transparent)
+
+
+  - case_id: 4
+    title: "Timeout Protection - Credit Timeout → Rollback"
+    description: "Credit operation hangs > 5sec timeout → force timeout exception → trigger rollback"
+    precondition:
+      ledger_scenario: "timeout"
+      sender_account: "ACC-001"
+      sender_initial_balance: 10000.0
+      recipient_account: "ACC-002"
+      recipient_initial_balance: 5000.0
+      transfer_amount: 500.0
+      timeout_setting: 5  # seconds
+    
+    request:
+      sender_account_id: "ACC-001"
+      recipient_account_id: "ACC-002"
+      amount: 500.0
+      currency: "USD"
+    
+    expected_outcome:
+      http_status: 503
+      response_status: "failed"
+      message_contains: "rolled back if partial"
+      
+      transfer_state: "ROLLED_BACK"
+      sender_final_balance: 10000.0  # Restored after timeout
+      recipient_final_balance: 5000.0
+      
+      timeout_triggered: true
+      rollback_completed: true
+    
+    verification:
+      - Timeout exception caught after 5 seconds (not hangs indefinitely)
+      - Compensating transaction triggered automatically
+      - Sender balance restored to original
+      - Transfer state = ROLLED_BACK (not stuck in CREDIT_IN_PROGRESS)
+
+
+  - case_id: 5
+    title: "Audit Trail Completeness - All Operations Logged with TX-ID"
+    description: "All transfer operations (debit, credit, state changes, errors) logged with unique transaction ID for reconciliation"
+    precondition:
+      ledger_scenario: "success"
+      sender_account: "ACC-001"
+      transfer_amount: 500.0
+    
+    request:
+      sender_account_id: "ACC-001"
+      recipient_account_id: "ACC-002"
+      amount: 500.0
+      currency: "USD"
+    
+    expected_outcome:
+      http_status: 200
+      response_status: "success"
+      
+      audit_log_completeness:
+        - All operations have unique transaction_id
+        - Transaction ID format: TX-YYYY-MM-DD-XXXXXXXX
+        - All operations linked by transaction_id
+        - Audit log entries sorted by timestamp
+        - No sensitive data (full account numbers) exposed
+        - Each entry has: operation, previous_state, new_state, timestamp
+    
+    verification:
+      - Query audit_logs by transaction_id returns 5+ entries
+      - Query finds transfer by transaction_id (forward reconciliation)
+      - Query finds transaction_id in audit logs (backward reconciliation)
+      - Reconciliation query: SELECT * FROM audit_logs WHERE transaction_id = ? (returns all ops)
+      - No failures in reconciliation cross-reference
+
+
+# Test Execution Rules
+test_execution:
+  order: "sequential"  # Run one after another
+  setup_per_test: true  # Reset ledger between tests
+  timeout_per_test: 30  # seconds
+  retry_on_failure: false  # Do not retry; failures are data
+  
+  assertions:
+    - Transfer created in database with correct ID
+    - State machine followed expected transitions
+    - Ledger balances reflect operations
+    - Audit log complete and queryable
+    - HTTP status codes correct

@@ -1,0 +1,42 @@
+# Mobile Banking Transfer Module - Fixed_Transfer_Flow_v2
+# Python dependencies for running analysis, tests, and fixed implementation
+
+# Core dependencies
+Python>=3.8,<4.0
+
+# Web framework (for production API)
+Flask==2.3.0
+Flask-RESTful==0.3.10
+Werkzeug==2.3.0
+
+# Database and ORM (reference; using in-memory for tests)
+SQLAlchemy==2.0.0
+psycopg2-binary==2.9.0  # PostgreSQL driver (production)
+
+# Testing and quality
+pytest==7.0.0
+pytest-cov==4.0.0
+pytest-timeout==2.1.0
+
+# YAML for test case definitions
+PyYAML==6.0
+
+# Logging and observability
+python-json-logger==2.0.0
+structlog==23.1.0
+
+# Configuration management
+python-dotenv==0.20.0
+
+# Utilities
+requests==2.31.0
+click==8.1.0
+
+# Development tools
+black==23.0.0  # Code formatting
+flake8==6.0.0  # Linting
+mypy==0.991  # Type checking
+
+# Optional: Production observability (can be added)
+# datadog==0.44.0
+# sentry-sdk==1.15.0
